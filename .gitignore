@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual Environment
+.venv/
+venv/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Database
+*.db
+*.db-journal
+*.db-wal
+
+# Generated Content
+static/images/characters/
+static/images/scenes/
+
+# API Keys (do not commit!)
+config.yaml
+
+# Lock files
+uv.lock
+package-lock.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Misc
+check_status.py
+*.log

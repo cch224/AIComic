@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分镜脚本制作</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        .split-section{margin-top:20px;padding-top:16px;border-top:2px solid var(--border)}
+        .split-header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+        .split-header h3{font-size:1rem;font-weight:600}
+        .split-total{font-size:.75rem;color:var(--accent-ai2);background:rgba(163,113,247,.1);padding:2px 10px;border-radius:10px}
+        .segment-card{background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;overflow:hidden;transition:border-color .2s}
+        .segment-card:hover{border-color:var(--border-active)}
+        .segment-header{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;user-select:none}
+        .segment-id{font-family:"Cascadia Code","Fira Code",monospace;font-size:.9rem;font-weight:700;color:var(--accent-ai1);background:rgba(91,141,239,.1);padding:4px 12px;border-radius:var(--radius-sm);letter-spacing:1px}
+        .segment-duration{font-size:.78rem;color:var(--accent-orange);background:rgba(240,136,62,.1);padding:3px 10px;border-radius:10px}
+        .segment-shots{font-size:.72rem;color:var(--text-muted);margin-left:auto}
+        .segment-expand{font-size:.7rem;color:var(--text-muted);transition:transform .2s;padding:4px 8px}
+        .segment-card.open .segment-expand{transform:rotate(90deg)}
+        .segment-body{max-height:0;overflow:hidden;transition:max-height .3s ease}
+        .segment-card.open .segment-body{max-height:2000px}
+        .segment-content{padding:0 16px 16px}
+        .prompt-box{background:var(--bg-primary);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;margin-bottom:10px}
+        .prompt-label{font-size:.72rem;color:var(--accent-ai2);font-weight:600;margin-bottom:6px}
+        .prompt-text{font-size:.84rem;color:var(--text-primary);line-height:1.7}
+        .segment-detail{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+        .detail-item{font-size:.78rem;color:var(--text-secondary);padding:6px 10px;background:rgba(255,255,255,.02);border-radius:4px}
+        .detail-label{color:var(--text-muted);font-size:.68rem;margin-bottom:2px}
+        .segment-scenes{margin-top:10px;border-top:1px solid var(--border);padding-top:10px}
+        .scene-mini{font-size:.75rem;color:var(--text-secondary);padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.05)}
+        .scene-mini:last-child{border-bottom:none}
+        @media(max-width:768px){.segment-detail{grid-template-columns:1fr}}
+
+        .sb-history-panel{position:fixed;top:0;right:0;width:420px;height:100vh;background:var(--bg-secondary);border-left:1px solid var(--border);z-index:300;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.4);animation:slideIn .25s ease}
+        @keyframes slideIn{from{transform:translateX(100%)}to{transform:translateX(0)}}
+        .sb-history-panel.hidden{display:none}
+        .sb-history-header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border)}
+        .sb-history-header h3{font-size:.95rem}
+        .sb-history-search{padding:10px 16px;border-bottom:1px solid var(--border)}
+        .sb-history-search input{width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-input);color:var(--text-primary);font-size:.82rem;font-family:inherit;outline:none}
+        .sb-history-search input:focus{border-color:var(--accent-ai1)}
+        .sb-history-list{flex:1;overflow-y:auto;padding:12px}
+        .sb-history-item{padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px;cursor:pointer;transition:all .15s;background:var(--bg-card)}
+        .sb-history-item:hover{border-color:var(--border-active);background:var(--bg-hover)}
+        .sb-hi-title{font-size:.88rem;font-weight:500;color:var(--text-primary);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .sb-hi-meta{display:flex;justify-content:space-between;align-items:center;font-size:.72rem;color:var(--text-muted)}
+        .sb-hi-preview{font-size:.72rem;color:var(--text-secondary);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .sb-hi-actions{display:flex;gap:6px;margin-top:6px}
+        .sb-hi-actions button{padding:3px 10px;border:1px solid var(--border);border-radius:4px;background:transparent;color:var(--text-muted);font-size:.7rem;cursor:pointer;transition:all .15s}
+        .sb-hi-actions button:hover{border-color:var(--accent-ai1);color:var(--accent-ai1)}
+        .sb-hi-actions button.btn-del:hover{border-color:var(--accent-red);color:var(--accent-red)}
+        .sb-history-empty{text-align:center;color:var(--text-muted);padding:40px 0;font-size:.85rem}
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-left">
+            <span class="logo">🎬</span>
+            <h1>分镜脚本制作</h1>
+            <span class="badge">文案 → 分镜 → 自动拆分</span>
+        </div>
+        <div class="topbar-right">
+            <button class="btn-topbar btn-history" onclick="toggleSbHistory()">📜 历史</button>
+            <a href="/" class="btn-topbar">← 返回工作流</a>
+        </div>
+    </header>
+
+    <div id="sbHistoryPanel" class="sb-history-panel hidden">
+        <div class="sb-history-header">
+            <h3>📜 分镜历史</h3>
+            <button class="btn-close" onclick="toggleSbHistory()">✕</button>
+        </div>
+        <div class="sb-history-search">
+            <input type="text" id="sbSearchInput" placeholder="🔍 搜索分镜历史..." oninput="debounceSbSearch()" />
+        </div>
+        <div id="sbHistoryList" class="sb-history-list"><div class="sb-history-empty">加载中...</div></div>
+    </div>
+
+    <main class="storyboard-main">
+        <div class="storyboard-layout">
+            <div class="storyboard-panel storyboard-input-panel">
+                <div class="panel-header">
+                    <span>📝 精修文案输入</span>
+                    <span class="panel-hint">粘贴精修后的文案</span>
+                </div>
+                <textarea id="storyboardInput" class="storyboard-textarea" placeholder="在此粘贴精修后的文案内容...&#10;&#10;点击生成后自动完成：分镜脚本 + 拆分脚本"></textarea>
+                <div class="panel-actions">
+                    <button class="btn-generate" id="btnStoryboard" onclick="runStoryboard()">🎬 生成分镜 + 自动拆分</button>
+                    <span id="storyboardStatus" class="storyboard-status"></span>
+                </div>
+            </div>
+
+            <div class="storyboard-panel storyboard-output-panel">
+                <div class="panel-header">
+                    <span>🎬 分镜脚本输出</span>
+                    <div class="panel-actions-inline">
+                        <button class="btn-action" onclick="copyStoryboard()">📋 复制分镜</button>
+                        <button class="btn-action" onclick="downloadStoryboard()">💾 下载TXT</button>
+                    </div>
+                </div>
+                <div id="storyboardOutput" class="storyboard-output">
+                    <div class="output-placeholder"><span>🎬 等待文案输入...<br><small>生成后自动完成分镜+拆分</small></span></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="copyToast" class="copy-toast"></div>
+
+    <script>
+        let storyboardData = null;
+        let splitData = null;
+        let currentRunId = null;
+        let sbHistoryOpen = false;
+        let sbSearchTimer = null;
+
+        function debounceSbSearch() {
+            clearTimeout(sbSearchTimer);
+            sbSearchTimer = setTimeout(loadSbHistory, 300);
+        }
+
+        // ==================== 生成分镜+拆分（一步完成） ====================
+        async function runStoryboard() {
+            const input = document.getElementById('storyboardInput');
+            const output = document.getElementById('storyboardOutput');
+            const btn = document.getElementById('btnStoryboard');
+            const status = document.getElementById('storyboardStatus');
+
+            if (!input.value.trim()) {
+                input.style.boxShadow = '0 0 0 2px var(--accent-red)';
+                setTimeout(() => input.style.boxShadow = '', 1500);
+                input.focus();
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = '⏳ 生成中...';
+            output.innerHTML = '<div class="output-placeholder"><span>🎬 AI 正在生成分镜脚本并自动拆分...<br><small>请稍候，通常需要1-2分钟</small></span></div>';
+            status.textContent = '正在连接...';
+            splitData = null;
+            storyboardData = null;
+
+            try {
+                const r = await fetch('/api/generate-storyboard', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: input.value.trim() })
+                });
+                if (!r.ok) {
+                    const text = await r.text().catch(() => '生成失败');
+                    throw new Error(text.includes('detail') ? JSON.parse(text).detail : text.slice(0, 200));
+                }
+
+                const reader = r.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const events = buffer.split('\n\n');
+                    buffer = events.pop();
+
+                    for (const evt of events) {
+                        const lines = evt.split('\n');
+                        let eventType = '', data = '';
+                        for (const line of lines) {
+                            if (line.startsWith('event: ')) eventType = line.slice(7);
+                            else if (line.startsWith('data: ')) data = line.slice(6);
+                        }
+                        if (!eventType || !data) continue;
+                        const parsed = JSON.parse(data);
+
+                        if (eventType === 'start') {
+                            currentRunId = parsed.run_id;
+                            status.textContent = '✍️ 正在生成...';
+                        } else if (eventType === 'progress') {
+                            if (parsed.message) {
+                                status.textContent = `✍️ ${parsed.message}`;
+                            } else {
+                                status.textContent = `✍️ 生成中... (${Math.floor(parsed.content_length / 100)}百字)`;
+                            }
+                        } else if (eventType === 'done') {
+                            status.textContent = '✅ 分镜+拆分完成';
+                            storyboardData = parsed.data;
+                            splitData = parsed.splits;
+                            renderAll(output, parsed.data, parsed.splits);
+                            showToast(`分镜脚本生成完成，已拆分为${parsed.splits?.total_segments || 0}个片段`);
+                        } else if (eventType === 'error') {
+                            throw new Error(parsed.message);
+                        }
+                    }
+                }
+            } catch (err) {
+                status.textContent = '';
+                output.innerHTML = `<div class="error-message"><span class="error-icon">❌</span> ${esc(err.message)}</div>`;
+                showToast(err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🎬 重新生成';
+            }
+        }
+
+        // ==================== 渲染全部（分镜表格+拆分结果） ====================
+        function renderAll(container, data, splits) {
+            let html = '';
+
+            // 分镜表格
+            if (data && data.scenes && data.scenes.length) {
+                html += `<div class="storyboard-header">
+                    <h3>🎬 ${esc(data.title || '分镜脚本')}</h3>
+                    ${data.total_duration ? `<span class="total-duration">⏱ 总时长：${esc(data.total_duration)}</span>` : ''}
+                </div>`;
+                html += '<div class="storyboard-table-wrap"><table class="storyboard-table"><thead><tr>';
+                html += '<th>镜号</th><th>时长</th><th>景别</th><th>运镜</th><th>画面内容</th><th>台词</th><th>动作</th><th>音效</th>';
+                html += '</tr></thead><tbody>';
+                data.scenes.forEach(sc => {
+                    html += `<tr>
+                        <td class="sc-num">${esc(String(sc.scene_number || ''))}</td>
+                        <td class="sc-duration">${esc(sc.duration || '')}</td>
+                        <td class="sc-shot">${esc(sc.shot_type || '')}</td>
+                        <td class="sc-camera">${esc(sc.camera_movement || '')}</td>
+                        <td class="sc-content">${esc(sc.content || '')}</td>
+                        <td class="sc-dialogue">${esc(sc.dialogue || '')}</td>
+                        <td class="sc-action">${esc(sc.action || '')}</td>
+                        <td class="sc-audio">${esc(sc.audio || '')}</td>
+                    </tr>`;
+                });
+                html += '</tbody></table></div>';
+            }
+
+            // 拆分结果
+            if (splits && splits.segments && splits.segments.length) {
+                html += `<div class="split-section">
+                    <div class="split-header">
+                        <h3>✂️ 拆分结果</h3>
+                        <span class="split-total">${splits.total_segments} 个片段</span>
+                        <button class="btn-action" onclick="copyAllSegments()">📋 复制全部</button>
+                        <button class="btn-action" onclick="downloadSegments()">💾 下载TXT</button>
+                    </div>`;
+                splits.segments.forEach(seg => {
+                    html += `<div class="segment-card" onclick="this.classList.toggle('open')">
+                        <div class="segment-header">
+                            <span class="segment-id">${esc(seg.segment_id)}</span>
+                            <span class="segment-duration">⏱ ${esc(seg.duration)}</span>
+                            <span class="segment-shots">${esc(seg.shot_types)}</span>
+                            <span class="segment-expand">▶</span>
+                        </div>
+                        <div class="segment-body"><div class="segment-content">
+                            <div class="prompt-box"><div class="prompt-label">🎬 AI视频提示词</div><div class="prompt-text">${esc(seg.visual_prompt)}</div></div>
+                            ${seg.dialogue ? `<div class="prompt-box"><div class="prompt-label">💬 台词</div><div class="prompt-text">${esc(seg.dialogue)}</div></div>` : ''}
+                            ${seg.action ? `<div class="prompt-box"><div class="prompt-label">🎭 动作</div><div class="prompt-text">${esc(seg.action)}</div></div>` : ''}
+                            ${seg.audio ? `<div class="prompt-box"><div class="prompt-label">🔊 音效</div><div class="prompt-text">${esc(seg.audio)}</div></div>` : ''}
+                            <div class="segment-detail">
+                                <div class="detail-item"><div class="detail-label">景别</div>${esc(seg.shot_types)}</div>
+                                <div class="detail-item"><div class="detail-label">运镜</div>${esc(seg.camera_movements)}</div>
+                                <div class="detail-item"><div class="detail-label">镜头数</div>${seg.scene_count}</div>
+                                <div class="detail-item"><div class="detail-label">时长</div>${esc(seg.duration)}</div>
+                            </div>
+                            <div class="segment-scenes">
+                                <div class="detail-label" style="margin-bottom:6px">原始镜头：</div>
+                                ${(seg.scenes || []).map(sc => `<div class="scene-mini">镜号${sc.scene_number || '?'} · ${esc(sc.duration||'')} · ${esc(sc.shot_type||'')} · ${(esc(sc.content||'')).slice(0,60)}</div>`).join('')}
+                            </div>
+                        </div></div>
+                    </div>`;
+                });
+                html += '</div>';
+            }
+
+            container.innerHTML = html;
+        }
+
+        // ==================== 复制/下载 ====================
+        function copyAllSegments() {
+            if (!splitData?.segments) return;
+            let txt = `分镜拆分：${splitData.title || ''}\n${splitData.total_segments} 个片段\n\n`;
+            splitData.segments.forEach(seg => {
+                txt += `【${seg.segment_id}】${seg.duration}\n提示词：${seg.visual_prompt}\n`;
+                if (seg.dialogue) txt += `台词：${seg.dialogue}\n`;
+                txt += '---\n\n';
+            });
+            navigator.clipboard.writeText(txt).then(() => showToast('全部片段已复制'));
+        }
+        function downloadSegments() {
+            if (!splitData?.segments) return;
+            let txt = `分镜脚本拆分：${splitData.title || ''}\n共 ${splitData.total_segments} 个片段\n${'═'.repeat(40)}\n\n`;
+            splitData.segments.forEach(seg => {
+                txt += `【${seg.segment_id}】${seg.duration}\n`;
+                txt += `景别：${seg.shot_types}  运镜：${seg.camera_movements}\n`;
+                txt += `AI视频提示词：${seg.visual_prompt}\n`;
+                if (seg.dialogue) txt += `台词：${seg.dialogue}\n`;
+                if (seg.action) txt += `动作：${seg.action}\n`;
+                if (seg.audio) txt += `音效：${seg.audio}\n`;
+                txt += '\n';
+            });
+            const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+            a.download = `拆分脚本_${splitData.title || 'segments'}.txt`; a.click();
+        }
+        function copyStoryboard() {
+            if (!storyboardData) return;
+            let txt = `分镜脚本：${storyboardData.title || ''}\n\n`;
+            (storyboardData.scenes || []).forEach(sc => {
+                txt += `镜号${sc.scene_number||''} | ${sc.duration||''} | ${sc.shot_type||''}\n画面：${sc.content||''}\n`;
+                if (sc.dialogue) txt += `台词：${sc.dialogue}\n`;
+                txt += '---\n';
+            });
+            navigator.clipboard.writeText(txt).then(() => showToast('分镜脚本已复制'));
+        }
+        function downloadStoryboard() {
+            if (!storyboardData) return;
+            let txt = `分镜脚本：${storyboardData.title || ''}\n${'═'.repeat(40)}\n\n`;
+            (storyboardData.scenes || []).forEach(sc => {
+                txt += `镜号${sc.scene_number||''} | ${sc.duration||''} | ${sc.shot_type||''} | ${sc.camera_movement||''}\n`;
+                txt += `画面：${sc.content||''}\n`;
+                if (sc.dialogue) txt += `台词：${sc.dialogue}\n`;
+                if (sc.action) txt += `动作：${sc.action}\n`;
+                if (sc.audio) txt += `音效：${sc.audio}\n`;
+                txt += '---\n\n';
+            });
+            const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+            a.download = `分镜脚本_${storyboardData.title || 'output'}.txt`; a.click();
+        }
+
+        // ==================== 历史记录（带搜索） ====================
+        function toggleSbHistory() {
+            const panel = document.getElementById('sbHistoryPanel');
+            sbHistoryOpen = !sbHistoryOpen;
+            if (sbHistoryOpen) { panel.classList.remove('hidden'); loadSbHistory(); }
+            else { panel.classList.add('hidden'); }
+        }
+
+        async function loadSbHistory() {
+            const list = document.getElementById('sbHistoryList');
+            const search = document.getElementById('sbSearchInput')?.value?.trim() || '';
+            list.innerHTML = '<div class="sb-history-empty">加载中...</div>';
+            try {
+                const params = new URLSearchParams({ type: 'storyboard', limit: '50' });
+                if (search) params.set('search', search);
+                const r = await fetch(`/api/history?${params}`);
+                const d = await r.json();
+                if (!d.items.length) { list.innerHTML = '<div class="sb-history-empty">暂无分镜记录</div>'; return; }
+                list.innerHTML = d.items.map(it => {
+                    const preview = (it.storyboard_input || '').slice(0, 50);
+                    return `<div class="sb-history-item" onclick="loadSbHistoryItem(${it.id})">
+                        <div class="sb-hi-title">🎬 ${esc(it.keywords || '分镜脚本')}</div>
+                        ${preview ? `<div class="sb-hi-preview">${esc(preview)}...</div>` : ''}
+                        <div class="sb-hi-meta"><span>${it.created_at}</span></div>
+                        <div class="sb-hi-actions">
+                            <button onclick="event.stopPropagation();loadSbHistoryItem(${it.id})">查看</button>
+                            <button class="btn-del" onclick="event.stopPropagation();deleteSbHistory(${it.id})">删除</button>
+                        </div>
+                    </div>`;
+                }).join('');
+            } catch { list.innerHTML = '<div class="sb-history-empty">加载失败</div>'; }
+        }
+
+        async function loadSbHistoryItem(runId) {
+            try {
+                const r = await fetch(`/api/history/${runId}`);
+                const d = await r.json();
+                if (d.storyboard_input) document.getElementById('storyboardInput').value = d.storyboard_input;
+                if (d.storyboard_data) {
+                    const parsed = parseJsonSafe(d.storyboard_data);
+                    if (parsed) {
+                        currentRunId = runId;
+                        storyboardData = parsed;
+                        let splits = null;
+                        if (d.storyboard_splits) {
+                            try { splits = JSON.parse(d.storyboard_splits); } catch {}
+                        }
+                        splitData = splits;
+                        renderAll(document.getElementById('storyboardOutput'), parsed, splits);
+                    }
+                }
+                if (sbHistoryOpen) toggleSbHistory();
+                showToast('历史记录已加载');
+            } catch (e) { showToast('加载失败：' + e.message, 'error'); }
+        }
+
+        async function deleteSbHistory(runId) {
+            if (!confirm('确定删除？')) return;
+            await fetch(`/api/history/${runId}`, { method: 'DELETE' });
+            loadSbHistory();
+            showToast('已删除');
+        }
+
+        // ==================== 工具 ====================
+        function showToast(msg, type = 'info') {
+            const t = document.getElementById('copyToast');
+            const icons = { info: '✅', error: '❌', warning: '⚠️' };
+            t.textContent = `${icons[type] || '✅'} ${msg}`;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2500);
+        }
+        function parseJsonSafe(s) {
+            if (!s || typeof s !== 'string') return null;
+            try { return JSON.parse(s.trim()); } catch {}
+            const patterns = [/```json\s*([\s\S]*?)```/i, /```\s*([\s\S]*?)```/];
+            for (const p of patterns) { const m = s.match(p); if (m) { try { return JSON.parse(m[1].trim()); } catch {} } }
+            let depth = 0, start = -1;
+            for (let i = 0; i < s.length; i++) {
+                if (s[i] === '{') { if (depth === 0) start = i; depth++; }
+                else if (s[i] === '}') { depth--; if (depth === 0 && start !== -1) { try { return JSON.parse(s.slice(start, i+1)); } catch {} start = -1; } }
+            }
+            return null;
+        }
+        function esc(t) { const d = document.createElement('div'); d.textContent = t || ''; return d.innerHTML; }
+    </script>
+</body>
+</html>

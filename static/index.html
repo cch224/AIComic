@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 漫剧</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <!-- 顶部栏 -->
+    <header class="topbar">
+        <div class="topbar-left">
+            <span class="logo">⚡</span>
+            <h1>AI 漫剧</h1>
+            <span class="badge">关键词 → 大纲 → 故事 → 分镜</span>
+        </div>
+        <div class="topbar-right">
+            <span id="configBadge" class="config-badge">检查中...</span>
+            <a href="https://www.doubao.com/chat/" target="_blank" class="btn-topbar btn-doubao">✏️ 文案精修</a>
+            <a href="/storyboard" target="_blank" class="btn-topbar btn-storyboard">🎬 分镜脚本</a>
+            <a href="/scene-builder" target="_blank" class="btn-topbar btn-scene">🎨 场景构建</a>
+            <button class="btn-topbar btn-history" onclick="toggleHistory()">📜 历史</button>
+        </div>
+    </header>
+
+    <!-- 历史面板 -->
+    <div id="historyPanel" class="history-panel hidden">
+        <div class="history-header">
+            <h3>📜 历史记录</h3>
+            <button class="btn-close" onclick="toggleHistory()">✕</button>
+        </div>
+        <div class="history-search">
+            <input type="text" id="historySearchInput" class="history-search-input" placeholder="🔍 搜索关键词/标题..." oninput="debounceHistorySearch()" />
+            <select id="historyStatusFilter" class="history-status-filter" onchange="loadHistory()">
+                <option value="">全部状态</option>
+                <option value="outline_done">📝 大纲完成</option>
+                <option value="story_done">📖 故事完成</option>
+                <option value="storyboard_done">🎬 分镜完成</option>
+                <option value="error">❌ 失败</option>
+            </select>
+        </div>
+        <div id="historyList" class="history-list"><div class="history-loading">加载中...</div></div>
+    </div>
+
+    <!-- 主内容区 -->
+    <main id="workflowContainer">
+        <div class="workflow-row" data-row="0">
+            <!-- 输入列 -->
+            <div class="col col-input">
+                <div class="col-header"><span class="col-icon">🔑</span><span>关键词输入</span></div>
+                <textarea class="keywords-input" placeholder="输入关键词或故事灵感...&#10;例如：重生复仇、都市逆袭、穿越古代" rows="4"></textarea>
+                <input type="text" class="extra-input" placeholder="额外要求（可选）" />
+                <div class="col-actions">
+                    <button class="btn-generate" onclick="runOutline(this.closest('.workflow-row'))">📝 生成大纲</button>
+                </div>
+            </div>
+
+            <div class="col-connector"><div class="arrow-line"></div><div class="arrow-head">→</div></div>
+
+            <!-- 大纲列 -->
+            <div class="col col-outline">
+                <div class="col-header"><span class="col-icon">📋</span><span>故事大纲</span><span class="model-tag">DeepSeek</span><button class="col-collapse-btn" onclick="toggleColCollapse(this.closest('.col'))">缩小</button></div>
+                <div class="progress-bar hidden"><div class="progress-track"><div class="progress-fill"></div></div><span class="progress-text">生成中...</span></div>
+                <div class="outline-output"><div class="output-placeholder"><span>📋 等待关键词输入...</span></div></div>
+            </div>
+
+            <div class="col-connector"><div class="arrow-line"></div><div class="arrow-head">→</div></div>
+
+            <!-- 完整故事列 -->
+            <div class="col col-story">
+                <div class="col-header"><span class="col-icon">📖</span><span>完整故事</span><span class="model-tag">DeepSeek</span><button class="col-collapse-btn" onclick="toggleColCollapse(this.closest('.col'))">缩小</button></div>
+                <div class="progress-bar hidden"><div class="progress-track"><div class="progress-fill"></div></div><span class="progress-text">生成中...</span></div>
+                <div class="story-output"><div class="output-placeholder"><span>📖 等待大纲生成...</span></div></div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="bottombar">
+        <button class="btn-add-row" onclick="addRow()"><span>＋</span> 新增关键词</button>
+        <span class="hint">Ctrl + Enter 快速生成</span>
+    </footer>
+
+    <!-- 详情弹窗 -->
+    <div id="detailModal" class="modal hidden" onclick="if(event.target===this)closeModal()">
+        <div class="modal-content">
+            <div class="modal-header"><h2 id="modalTitle"></h2><button class="btn-close" onclick="closeModal()">✕</button></div>
+            <div id="modalBody" class="modal-body"></div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

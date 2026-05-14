@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>人物三视图生成</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        body{background:var(--bg-primary)}
+        .char-page{padding:20px 24px;max-width:1200px;margin:0 auto}
+        .char-page-header{margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+        .char-page-header h2{font-size:1.2rem;font-weight:600;margin-bottom:4px}
+        .char-page-header .subtitle{font-size:.82rem;color:var(--text-secondary)}
+        .char-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:20px}
+        .char-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;transition:all .2s}
+        .char-card:hover{border-color:var(--border-active);box-shadow:0 4px 20px rgba(0,0,0,.3)}
+        .char-card-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+        .char-avatar{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--accent-ai1),var(--accent-ai2));display:flex;align-items:center;justify-content:center;font-size:1.2rem;color:#fff;font-weight:700;flex-shrink:0}
+        .char-name-block{flex:1;min-width:0}
+        .char-name{font-size:1rem;font-weight:600;color:var(--text-primary)}
+        .char-role{font-size:.75rem;color:var(--accent-ai2);margin-top:2px}
+        .char-card-body{padding:16px 20px}
+        .char-field{margin-bottom:10px}
+        .char-field-label{font-size:.72rem;color:var(--text-muted);margin-bottom:3px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+        .char-field-value{font-size:.84rem;color:var(--text-primary);line-height:1.6}
+        .char-card-actions{padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+        .btn-generate-tri{padding:8px 20px;border:none;border-radius:var(--radius-sm);background:linear-gradient(135deg,var(--accent-ai1),var(--accent-ai2));color:#fff;font-size:.82rem;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit}
+        .btn-generate-tri:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(91,141,239,.3)}
+        .btn-generate-tri:disabled{opacity:.4;cursor:not-allowed;transform:none}
+        .btn-import{padding:8px 16px;border:1px solid var(--accent-green);border-radius:var(--radius-sm);background:transparent;color:var(--accent-green);font-size:.82rem;cursor:pointer;transition:all .15s;font-family:inherit}
+        .btn-import:hover{background:rgba(63,185,80,.08)}
+        .btn-download-img{padding:8px 16px;border:1px solid var(--border);border-radius:var(--radius-sm);background:transparent;color:var(--text-secondary);font-size:.82rem;cursor:pointer;transition:all .15s;font-family:inherit}
+        .btn-download-img:hover{border-color:var(--accent-ai1);color:var(--accent-ai1)}
+        .char-image-section{margin-top:16px}
+        .char-image-wrap{background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px;text-align:center;position:relative;min-height:60px}
+        .char-image-wrap img{max-width:100%;border-radius:var(--radius-sm);display:block;margin:0 auto}
+        .no-image-msg{padding:30px;color:var(--text-muted);font-size:.82rem;font-style:italic}
+        .char-image-loading{padding:40px;text-align:center;color:var(--text-muted);font-size:.85rem}
+        .char-image-error{padding:20px;text-align:center;color:var(--accent-red);font-size:.82rem;background:rgba(248,81,73,.05);border-radius:var(--radius-sm)}
+        .image-source-tag{position:absolute;top:12px;right:12px;font-size:.65rem;padding:2px 8px;border-radius:10px}
+        .tag-ai{background:rgba(91,141,239,.2);color:var(--accent-ai1)}
+        .tag-import{background:rgba(63,185,80,.2);color:var(--accent-green)}
+        .image-gen-status{font-size:.75rem;color:var(--text-muted);margin-left:8px}
+        .loading-state{display:flex;align-items:center;justify-content:center;height:300px;color:var(--text-muted);font-size:.9rem}
+        .empty-state{text-align:center;padding:60px 20px;color:var(--text-muted)}
+        .empty-state .icon{font-size:3rem;margin-bottom:12px}
+        .import-input{display:none}
+        .toast-container{position:fixed;top:70px;right:20px;z-index:500;display:flex;flex-direction:column;gap:8px}
+        .toast{padding:10px 16px;border-radius:var(--radius-sm);font-size:.82rem;animation:slideIn .3s ease;box-shadow:0 4px 20px rgba(0,0,0,.4)}
+        .toast-success{background:#12251a;border:1px solid var(--accent-green);color:var(--accent-green)}
+        .toast-error{background:#2a1215;border:1px solid var(--accent-red);color:var(--accent-red)}
+        @keyframes slideIn{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}
+        @media(max-width:768px){.char-grid{grid-template-columns:1fr}.char-page{padding:14px}}
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-left">
+            <span class="logo">🎭</span>
+            <h1>人物三视图</h1>
+            <span class="badge">角色设定 → 三视图生成</span>
+        </div>
+        <div class="topbar-right">
+            <a href="/" class="btn-topbar">← 返回工作流</a>
+        </div>
+    </header>
+    <main class="char-page" id="charPage">
+        <div class="loading-state">⏳ 加载角色数据...</div>
+    </main>
+
+    <script>
+        const runId = parseInt(window.location.pathname.split('/').pop()) || 0;
+        let charactersData = [];
+        let savedImages = {};
+
+        document.addEventListener('DOMContentLoaded', loadCharacters);
+
+        async function loadCharacters() {
+            const page = document.getElementById('charPage');
+            try {
+                const r = await fetch(`/api/history/${runId}`);
+                if (!r.ok) throw new Error('记录不存在');
+                const data = await r.json();
+
+                // 从API获取已验证的图片列表
+                try {
+                    const imgR = await fetch(`/api/character-images/${runId}`);
+                    if (imgR.ok) {
+                        const imgData = await imgR.json();
+                        (imgData.images || []).forEach(img => {
+                            savedImages[`${img.name}|${img.role||''}`] = img;
+                        });
+                    }
+                } catch {}
+
+                const outline = parseJsonSafe(data.outline_data || '');
+                if (outline?.characters?.length) {
+                    charactersData = outline.characters;
+                } else {
+                    page.innerHTML = `<div class="empty-state"><div class="icon">👤</div><p>未找到角色设定</p><p style="font-size:.78rem">请先在工作流中生成包含角色信息的故事大纲</p><br><a href="/" class="btn-action" style="display:inline-block;padding:8px 20px;border:1px solid var(--border);border-radius:6px;color:var(--text-secondary);text-decoration:none">← 返回工作流</a></div>`;
+                    return;
+                }
+
+                renderPage(outline.title || data.outline_title || data.keywords || '故事');
+            } catch (err) {
+                page.innerHTML = `<div class="empty-state"><div class="icon">❌</div><p>加载失败：${esc(err.message)}</p></div>`;
+            }
+        }
+
+        function renderPage(title) {
+            const page = document.getElementById('charPage');
+            const imgCount = Object.keys(savedImages).length;
+            let html = `<div class="char-page-header">
+                <h2>📖 ${esc(title)} — 人物三视图</h2>
+                <div class="subtitle">共 ${charactersData.length} 个角色 · 已有 ${imgCount} 张图片</div>
+            </div><div class="char-grid">`;
+
+            charactersData.forEach((ch, i) => {
+                const initial = (ch.name || '?')[0];
+                const key = `${ch.name}|${ch.role || ''}`;
+                const saved = savedImages[key];
+                const hasImage = !!saved;
+
+                html += `<div class="char-card" id="card-${i}">
+                    <div class="char-card-header">
+                        <div class="char-avatar">${esc(initial)}</div>
+                        <div class="char-name-block">
+                            <div class="char-name">${esc(ch.name || '未知')}</div>
+                            <div class="char-role">${esc(ch.role || '角色')}</div>
+                        </div>
+                        ${hasImage ? '<span style="font-size:.72rem;color:var(--accent-green)">✅ 已有图片</span>' : '<span style="font-size:.72rem;color:var(--text-muted)">⏳ 未生成</span>'}
+                    </div>
+                    <div class="char-card-body">
+                        ${ch.age ? `<div class="char-field"><div class="char-field-label">年龄</div><div class="char-field-value">${esc(ch.age)}</div></div>` : ''}
+                        ${ch.personality ? `<div class="char-field"><div class="char-field-label">性格</div><div class="char-field-value">${esc(ch.personality)}</div></div>` : ''}
+                        ${ch.appearance ? `<div class="char-field"><div class="char-field-label">外貌</div><div class="char-field-value">${esc(ch.appearance)}</div></div>` : ''}
+                        ${ch.arc ? `<div class="char-field"><div class="char-field-label">角色弧线</div><div class="char-field-value">${esc(ch.arc)}</div></div>` : ''}
+                        <div class="char-image-section" id="img-section-${i}">
+                            <div class="char-image-wrap" id="img-wrap-${i}">
+                                ${hasImage ? `<span class="image-source-tag ${saved.source === 'imported' ? 'tag-import' : 'tag-ai'}">${saved.source === 'imported' ? '📥 导入' : '🎨 AI生成'}</span><img src="${esc(saved.image_url)}" alt="${esc(ch.name)}" loading="lazy" />` : '<div class="no-image-msg">🖼️ 未生成三视图</div>'}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="char-card-actions">
+                        <button class="btn-generate-tri" id="btn-${i}" onclick="generateTriView(${i})">🎨 ${hasImage ? '重新生成' : '生成三视图'}</button>
+                        <label class="btn-import" for="import-${i}">📥 ${hasImage ? '替换图片' : '导入图片'}</label>
+                        <input type="file" id="import-${i}" class="import-input" accept="image/*" onchange="importImage(${i}, this)" />
+                        ${hasImage ? `<button class="btn-download-img" onclick="downloadImage('${esc(saved.image_url)}', '${esc(ch.name)}', '${esc(ch.role||'')}')">💾 下载</button>` : ''}
+                        <span class="image-gen-status" id="status-${i}"></span>
+                    </div>
+                </div>`;
+            });
+
+            html += '</div>';
+            page.innerHTML = html;
+        }
+
+        async function generateTriView(index) {
+            const ch = charactersData[index];
+            const btn = document.getElementById(`btn-${index}`);
+            const status = document.getElementById(`status-${index}`);
+            const imgWrap = document.getElementById(`img-wrap-${index}`);
+
+            btn.disabled = true;
+            btn.textContent = '⏳ 生成中...';
+            status.textContent = '调用GPT Image中...';
+            imgWrap.innerHTML = '<div class="char-image-loading">🎨 AI 正在生成人物三视图...<br><small>通常需要10-30秒</small></div>';
+
+            try {
+                const r = await fetch('/api/generate-character-image', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        character_name: ch.name, character_role: ch.role || '',
+                        appearance: ch.appearance || '', personality: ch.personality || '',
+                        age: ch.age || '', run_id: runId
+                    })
+                });
+                if (!r.ok) {
+                    const text = await r.text();
+                    let msg = text.slice(0, 200);
+                    try { msg = JSON.parse(text).detail || msg; } catch {}
+                    throw new Error(msg);
+                }
+                const data = await r.json();
+                savedImages[`${ch.name}|${ch.role||''}`] = { name: ch.name, role: ch.role, image_url: data.image_url, source: 'ai_generated' };
+                renderPage(document.querySelector('.char-page-header h2').textContent.split('—')[0].trim());
+                showToast('生成完成');
+            } catch (err) {
+                imgWrap.innerHTML = `<div class="char-image-error">❌ ${esc(err.message)}</div>`;
+                status.textContent = '生成失败';
+                btn.disabled = false;
+                btn.textContent = '🎨 重试';
+            }
+        }
+
+        async function importImage(index, input) {
+            const ch = charactersData[index];
+            const file = input.files[0];
+            if (!file) return;
+            const status = document.getElementById(`status-${index}`);
+            const imgWrap = document.getElementById(`img-wrap-${index}`);
+            const key = `${ch.name}|${ch.role||''}`;
+            const isReplace = !!savedImages[key];
+
+            status.textContent = isReplace ? '替换中...' : '导入中...';
+            imgWrap.innerHTML = '<div class="char-image-loading">📥 正在导入...</div>';
+
+            const formData = new FormData();
+            formData.append('run_id', runId);
+            formData.append('character_name', ch.name);
+            formData.append('character_role', ch.role || '');
+            formData.append('file', file);
+
+            try {
+                const r = await fetch('/api/import-character-image', { method: 'POST', body: formData });
+                if (!r.ok) {
+                    const text = await r.text();
+                    let msg = text.slice(0, 200);
+                    try { msg = JSON.parse(text).detail || msg; } catch {}
+                    throw new Error(msg);
+                }
+                const data = await r.json();
+                savedImages[key] = { name: ch.name, role: ch.role, image_url: data.image_url, source: 'imported' };
+                renderPage(document.querySelector('.char-page-header h2').textContent.split('—')[0].trim());
+                showToast(isReplace ? '图片替换成功' : '导入成功');
+            } catch (err) {
+                imgWrap.innerHTML = `<div class="char-image-error">❌ ${esc(err.message)}</div>`;
+                status.textContent = '导入失败';
+            }
+            input.value = '';
+        }
+
+        async function downloadImage(imageUrl, name, role) {
+            try {
+                const r = await fetch(imageUrl);
+                const blob = await r.blob();
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `${name}_${role}_三视图.png`;
+                a.click();
+            } catch { window.open(imageUrl, '_blank'); }
+        }
+
+        function showToast(msg, type = 'success') {
+            let c = document.getElementById('toastC');
+            if (!c) { c = document.createElement('div'); c.id = 'toastC'; c.className = 'toast-container'; document.body.appendChild(c); }
+            const t = document.createElement('div');
+            t.className = `toast toast-${type}`;
+            t.textContent = `${type==='error'?'❌':'✅'} ${msg}`;
+            c.appendChild(t);
+            setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 3000);
+        }
+
+        function esc(t) { const d = document.createElement('div'); d.textContent = t || ''; return d.innerHTML; }
+        function parseJsonSafe(s) {
+            if (!s || typeof s !== 'string') return null;
+            try { return JSON.parse(s.trim()); } catch {}
+            const patterns = [/```json\s*([\s\S]*?)```/i, /```\s*([\s\S]*?)```/];
+            for (const p of patterns) { const m = s.match(p); if (m) { try { return JSON.parse(m[1].trim()); } catch {} } }
+            let depth = 0, start = -1;
+            for (let i = 0; i < s.length; i++) {
+                if (s[i] === '{') { if (depth === 0) start = i; depth++; }
+                else if (s[i] === '}') { depth--; if (depth === 0 && start !== -1) { try { return JSON.parse(s.slice(start, i+1)); } catch {} start = -1; } }
+            }
+            return null;
+        }
+    </script>
+</body>
+</html>
